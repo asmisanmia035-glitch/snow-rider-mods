@@ -14,6 +14,7 @@
         generation++;
         view = next;
         menu.dataset.view = next;
+        byId("founder-badge").hidden = next !== "founder";
         for (const id of ["choose-role", "unlock", "standard", "founder"]) byId(id).hidden = id !== next;
         byId("change-role").hidden = next === "choose-role";
         byId("mods-title").textContent = {standard:"Standard", founder:"Founder", unlock:"Founder access", "choose-role":"Choose a panel"}[next];
@@ -58,7 +59,7 @@
         engine.godMode.value = Number(protectedNow);
         const preset = byId("points").selectedOptions[0];
         const standardValue = Number(byId("standard-points").value);
-        const limited = standard && [1, 3, 10].includes(standardValue) ? standardValue : 1;
+        const limited = standard && standardValue === 2 ? 2 : 1;
         engine.scoreMultiplier.value = founder ? Number(preset.value) : limited;
         engine.speedMultiplier.value = founder ? Number(preset.dataset.speed) : limited;
         const scene = byId("gameContainer");
