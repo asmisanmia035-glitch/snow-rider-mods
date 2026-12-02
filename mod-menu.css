@@ -33,3 +33,17 @@
 @media (prefers-reduced-motion:reduce) {
     #mods[data-view="founder"] h1, #founder-badge { animation:none; }
 }
+
+#control-help, #floor-hint {
+    position:fixed; z-index:2; bottom:12px; left:12px; padding:5px 9px;
+    border-radius:6px; background:#102535de; color:white;
+    pointer-events:none; font:13px/1.4 system-ui,sans-serif;
+}
+#floor-hint { bottom:46px; }
+#mods #shield { width:auto; }
+
+#large-score {
+    position:fixed; z-index:2; top:12px; right:12px; max-width:80vw;
+    padding:6px 10px; border-radius:6px; background:#102535ed; color:#fff;
+    overflow-wrap:anywhere; pointer-events:none; font:bold 16px/1.35 system-ui,sans-serif;
+}

@@ -3,24 +3,38 @@
     const menu = byId("mods");
     const fields = menu.querySelector("fieldset");
     const keys = new Set();
-    let enabled = false;
-    let chordUsed = false;
     let original = null;
 
     let view = "choose-role";
     let generation = 0;
+    const legacyMax = 2147483647n;
+    let currentRun;
+    let recordedRun;
+    let previousLow = 0n;
+    let carry = 0n;
+    const recordKey = "sled-wide-best";
+    function readRecord() {
+        const text = localStorage.getItem(recordKey);
+        return /^\d+$/.test(text || "") ? BigInt(text) : 0n;
+    }
+    let wideBest = readRecord();
+
+    function inPanel() { return view === "standard" || view === "founder"; }
 
     function showView(next) {
         generation++;
         view = next;
         menu.dataset.view = next;
         byId("founder-badge").hidden = next !== "founder";
-        for (const id of ["choose-role", "unlock", "standard", "founder"]) byId(id).hidden = id !== next;
+        byId("tools").hidden = !inPanel();
+        byId("pause-session").hidden = next !== "founder";
+        for (const id of ["choose-role", "unlock"]) byId(id).hidden = id !== next;
         byId("change-role").hidden = next === "choose-role";
         byId("mods-title").textContent = {standard:"Standard", founder:"Founder", unlock:"Founder access", "choose-role":"Choose a panel"}[next];
         byId("code").value = "";
         byId("code-status").textContent = "";
-        byId("points").value = byId("standard-points").value = "1";
+        byId("points").value = "1";
+        byId("shield").checked = false;
         byId("goggles").value = "none";
         original = null;
         sync();
@@ -31,16 +45,16 @@
     byId("change-role").onclick = () => showView("choose-role");
     byId("unlock").onsubmit = async event => {
         event.preventDefault();
-        if (!enabled || view !== "unlock") return;
+        if (view !== "unlock") return;
         const attempt = ++generation;
         const encoder = new TextEncoder();
         try {
             const key = await crypto.subtle.importKey("raw", encoder.encode(byId("code").value), "PBKDF2", false, ["deriveBits"]);
             const bits = await crypto.subtle.deriveBits({name:"PBKDF2", hash:"SHA-256", iterations:150000,
-                salt:encoder.encode("7c35821058ae02b1ef05997d8faf7f48")}, key, 256);
+                salt:encoder.encode("07945a8c02d3387008b478e19f1da297")}, key, 256);
             if (attempt !== generation || !menu.open) return;
             const hash = Array.from(new Uint8Array(bits), byte => byte.toString(16).padStart(2, "0")).join("");
-            if (hash === "b36b1cf4ff8368ba1fd8985bc5864907e2e8f3787cc9665932fc460d9c71a37d") showView("founder");
+            if (hash === "7165f219510a574e64a5c06e3fc677e5801e424ae30805cf3a08698554b9dadf") showView("founder");
             else {
                 byId("code-status").textContent = "Incorrect passcode.";
                 byId("code").select();
@@ -53,19 +67,36 @@
     function sync() {
         const engine = window.gameInstance?.Module?.asm;
         if (!engine?.godMode) return;
-        const founder = enabled && view === "founder";
-        const standard = enabled && view === "standard";
-        const protectedNow = (standard || founder) && !menu.open && (keys.has("ShiftLeft") || keys.has("ShiftRight"));
-        engine.godMode.value = Number(protectedNow);
+        const held = keys.has("ShiftLeft") || keys.has("ShiftRight");
+        engine.godMode.value = Number((held && !menu.open) || (inPanel() && byId("shield").checked));
         const preset = byId("points").selectedOptions[0];
-        const standardValue = Number(byId("standard-points").value);
-        const limited = standard && standardValue === 2 ? 2 : 1;
-        engine.scoreMultiplier.value = founder ? Number(preset.value) : limited;
-        engine.speedMultiplier.value = founder ? Number(preset.dataset.speed) : limited;
+        engine.scoreMultiplier.value = inPanel() ? Number(preset.value) : 1;
+        engine.speedMultiplier.value = inPanel() ? Number(preset.dataset.speed) : 1;
+        const heap = window.gameInstance.Module.HEAP32;
+        const statics = heap[(heap[3362936 / 4] + 92) / 4];
+        const phase = statics && heap[(statics + 40) / 4];
+        byId("floor-hint").hidden = phase !== 2 || !engine.onRecoveryFloor.value;
+        // The native counter supplies the low word. Carry into a JS BigInt so
+        // the displayed total can grow past the native word size as well.
+        const low = BigInt.asUintN(64, engine.runScore.value);
+        if (currentRun !== engine.runId.value) {
+            currentRun = engine.runId.value;
+            carry = 0n;
+        } else if (low < previousLow) carry += 1n << 64n;
+        previousLow = low;
+        const total = carry + low;
+        const hud = byId("large-score");
+        hud.hidden = total < 10000n || (phase !== 2 && phase !== 3);
+        if (!hud.hidden) hud.textContent = "Score " + total.toLocaleString("en-US");
+        if (phase === 3 && recordedRun !== currentRun && total > legacyMax && total > wideBest) {
+            recordedRun = currentRun;
+            wideBest = total > readRecord() ? total : readRecord();
+            localStorage.setItem(recordKey, wideBest.toString());
+        }
         const scene = byId("gameContainer");
-        const lens = founder ? byId("goggles").value : "none";
+        const lens = inPanel() ? byId("goggles").value : "none";
         if (scene.dataset.lens !== lens) scene.dataset.lens = lens;
-        if (founder && menu.open) {
+        if (inPanel() && menu.open) {
             byId("saves").textContent = "Crashes saved · " + engine.crashSaves.value;
             if (!original) loadStats();
         }
@@ -92,7 +123,7 @@
         const p = prefs();
         fields.disabled = !p;
         if (!p) { byId("status").textContent = "Waiting for the game…"; return; }
-        original = {gifts:p.engine.getGifts(0), plays:p.plays, best:p.engine.getPreference(p.bestKey, 0)};
+        original = {gifts:p.engine.getGifts(0), plays:p.plays, best:(wideBest > legacyMax ? wideBest : p.engine.getPreference(p.bestKey, 0)).toString()};
         for (const [id, value] of Object.entries(original)) {
             byId(id).value = value;
             byId(id).setCustomValidity("");
@@ -103,18 +134,24 @@
     for (const field of fields.querySelectorAll("input")) {
         field.addEventListener("focus", () => field.select());
         field.addEventListener("input", () => field.setCustomValidity(
-            Number(field.value) > 2147483646 ? "Enter a value up to 2147483646." : ""));
+            /^\d+$/.test(field.value) && field.id !== "best" && BigInt(field.value) > 2147483646n
+                ? "Enter a smaller value." : ""));
     }
     byId("stats").addEventListener("submit", event => {
         event.preventDefault();
-        if (!enabled || view !== "founder" || !original || !fields.form.reportValidity()) return;
+        if (!inPanel() || !original || !fields.form.reportValidity()) return;
         const p = prefs();
         if (!p) return;
         // Only write edited fields. Normal play can change another stat while the menu is open.
         const value = id => Number(byId(id).value);
         if (value("gifts") !== original.gifts) p.engine.setGifts(value("gifts"), 0);
         if (value("plays") !== original.plays) p.engine.setPreference(p.playsKey, value("plays"), 0);
-        if (value("best") !== original.best) p.engine.setPreference(p.bestKey, value("best"), 0);
+        if (byId("best").value !== original.best) {
+            const best = BigInt(byId("best").value);
+            wideBest = best > legacyMax ? best : 0n;
+            localStorage.setItem(recordKey, wideBest.toString());
+            p.engine.setPreference(p.bestKey, Number(best > legacyMax ? legacyMax : best), 0);
+        }
         p.engine.savePreferences(0);
         loadStats();
         byId("status").textContent = "Stats saved";
@@ -128,39 +165,37 @@
         sync();
     });
 
+    const pauseDialog = byId("paused");
+    byId("pause-session").onclick = () => {
+        const module = window.gameInstance?.Module;
+        if (view !== "founder" || !module?.asm?.godMode || !module.pauseMainLoop) return;
+        module.pauseMainLoop();
+        menu.close();
+        pauseDialog.showModal();
+    };
+    byId("resume-session").onclick = () => pauseDialog.close();
+    pauseDialog.addEventListener("close", () => {
+        window.gameInstance.Module.resumeMainLoop();
+        document.querySelector("canvas")?.focus();
+    });
+
     function handleKey(event) {
         const {code} = event;
-        const shortcut = code === "KeyR" || code === "KeyF";
-        if (!shortcut && code !== "ShiftLeft" && code !== "ShiftRight") return;
-        if (event.type === "keydown" && (event.ctrlKey || event.altKey || event.metaKey)) return;
-        const typingCode = event.target === byId("code");
-        if (shortcut && !typingCode) {
+        if (pauseDialog.open || event.ctrlKey || event.altKey || event.metaKey) return;
+        if (code === "KeyR" && event.target !== byId("code")) {
             event.preventDefault();
             event.stopImmediatePropagation();
-        }
-        if (event.type === "keydown") {
-            if (event.repeat || keys.has(code)) return;
-            keys.add(code);
-            if (!chordUsed && keys.has("KeyR") && keys.has("KeyF")) {
-                chordUsed = true;
-                enabled = !enabled;
-                if (!enabled) {
-                    if (menu.open) menu.close();
-                    showView("choose-role");
-                }
-            }
-        } else {
-            if (!keys.delete(code)) return;
-            // Decide on release so R-first chords never flash the dialog.
-            if (code === "KeyR" && !typingCode && !chordUsed && enabled) {
+            if (event.type === "keydown" && !event.repeat) {
                 if (menu.open) menu.close();
-                else { original = null; menu.showModal(); }
+                else menu.showModal();
             }
-            if (!keys.has("KeyR") && !keys.has("KeyF")) chordUsed = false;
-        }
+        } else if (code === "ShiftLeft" || code === "ShiftRight") {
+            if (event.type === "keydown") keys.add(code);
+            else keys.delete(code);
+        } else return;
         sync();
     }
-    function clearKeys() { keys.clear(); chordUsed = false; sync(); }
+    function clearKeys() { keys.clear(); sync(); }
     window.addEventListener("keydown", handleKey, true);
     window.addEventListener("keyup", handleKey, true);
     // Keep Unity's keyboard listener from cancelling native text editing.

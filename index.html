@@ -10,17 +10,21 @@
     <meta name="description" content="Snow Rider 3D, Snow Rider 3D Mathnook, Snow Rider 3D Unblocked">
     <meta property="og:image" content="snow-rider-3d.png" />
     <script src="TemplateData/UnityProgress.js"></script>
-    <link rel="stylesheet" href="mod-menu.css?v=scenery-1">
+    <link rel="stylesheet" href="mod-menu.css?v=recovery-1">
 </head>
 
 <body style="overflow:hidden; margin:0; padding:0;">
     <div class="webgl-content" style="position: absolute; width: 100%; height: 100%;">
         <div id="gameContainer" style="width: 960px; height: 600px; margin: auto"></div>
     </div>
+    <output id="large-score" hidden></output>
+    <aside id="control-help"><kbd>R</kbd> Mod menu · Hold <kbd>Shift</kbd> for god mode</aside>
+    <span id="floor-hint" hidden>Recovery floor · Press ↑ or W to jump back</span>
     <span id="founder-badge" hidden>Founder</span>
     <dialog id="mods" aria-labelledby="mods-title">
         <header><h1 id="mods-title">Sled mods</h1><button id="close-mods" aria-label="Close mod menu">×</button></header>
         <section id="choose-role" aria-label="Choose a panel">
+            <small>Press R by itself to open or close the menu. Hold Shift while riding for god mode.</small>
             <button id="standard-role">Standard panel</button>
             <button id="founder-role">Founder panel</button>
         </section>
@@ -29,13 +33,8 @@
             <button>Unlock founder panel</button>
             <output id="code-status" aria-live="polite"></output>
         </form>
-        <section id="standard" hidden>
-            <label>Points and speed
-                <select id="standard-points"><option value="1">1×</option><option value="2">2×</option></select>
-            </label>
-            <p>Hold <kbd>Shift</kbd> for god mode.</p>
-        </section>
-        <section id="founder" hidden>
+        <section id="tools" hidden>
+        <label>Keep god mode on <input id="shield" type="checkbox"></label>
         <form id="stats">
             <fieldset disabled>
                 <legend>Saved stats</legend>
@@ -60,12 +59,14 @@
         </label>
         <footer><output id="saves">Loading game…</output><kbd>R</kbd></footer>
         </section>
+        <button id="pause-session" hidden>Pause this game</button>
         <button id="change-role" hidden>Choose another panel</button>
     </dialog>
-    <script src="mod-menu.js?v=scenery-1"></script>
+    <dialog id="paused"><h2>Game paused</h2><button id="resume-session">Resume game</button></dialog>
+    <script src="mod-menu.js?v=recovery-1"></script>
     <script src="scenery.js"></script>
     <script src="Build/UnityLoader.js"></script>
-    <script src="mod-engine.js?v=travel-1"></script>
+    <script src="mod-engine.js?v=recovery-1"></script>
     <script>
         var gameInstance = UnityLoader.instantiate("gameContainer", "Build/SnowRider3D-gd-1.json", { onProgress: UnityProgress, Module: { onRuntimeInitialized: function () { UnityProgress(gameInstance, "complete") } } });
     </script>
