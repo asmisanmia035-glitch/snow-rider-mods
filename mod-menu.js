@@ -19,9 +19,53 @@
     }
     let wideBest = readRecord();
 
+    let sleighKey;
+    let ridingNorthstar = false;
+    const transfer = "northstar-next-ride";
+    const sleighButton = byId("founder-sleigh");
+    window.startSnowRider = async start => {
+        const encoded = sessionStorage.getItem(transfer);
+        sessionStorage.removeItem(transfer);
+        if (encoded) {
+            try {
+                const raw = Uint8Array.from(atob(encoded), c => c.charCodeAt(0));
+                const key = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
+                const response = await fetch("northstar.bin");
+                if (!response.ok) throw Error("Asset unavailable");
+                const bytes = new Uint8Array(await response.arrayBuffer());
+                const bundle = new Uint8Array(await crypto.subtle.decrypt({name:"AES-GCM", iv:bytes.subarray(0,12)}, key, bytes.subarray(12)));
+                const process = UnityLoader.processDataJob;
+                UnityLoader.processDataJob = function(module, job) {
+                    const create = module.FS_createDataFile;
+                    module.FS_createDataFile = function(path, name, data, ...flags) {
+                        return create.call(this, path, name, path === "data.unity3d" ? bundle : data, ...flags);
+                    };
+                    try { return process(module, job); }
+                    finally { module.FS_createDataFile = create; }
+                };
+                ridingNorthstar = true;
+                showView("founder");
+            } catch {
+                menu.showModal();
+                byId("sleigh-status").textContent = "Northstar could not load. Unlock Founder to try again.";
+            }
+        }
+        start();
+    };
+    sleighButton.onclick = () => {
+        if (view !== "founder") return;
+        if (!ridingNorthstar && sleighKey) sessionStorage.setItem(transfer, sleighKey);
+        location.reload();
+    };
+
     function inPanel() { return view === "standard" || view === "founder"; }
 
     function showView(next) {
+        if (ridingNorthstar && next !== "founder") { location.reload(); return; }
+        if (next !== "founder") sleighKey = null;
+        sleighButton.hidden = next !== "founder";
+        sleighButton.textContent = ridingNorthstar ? "Unequip Northstar · restarts game" : "Equip Northstar · restarts game";
+        byId("sleigh-status").textContent = "";
         generation++;
         view = next;
         menu.dataset.view = next;
@@ -54,7 +98,13 @@
                 salt:encoder.encode("07945a8c02d3387008b478e19f1da297")}, key, 256);
             if (attempt !== generation || !menu.open) return;
             const hash = Array.from(new Uint8Array(bits), byte => byte.toString(16).padStart(2, "0")).join("");
-            if (hash === "7165f219510a574e64a5c06e3fc677e5801e424ae30805cf3a08698554b9dadf") showView("founder");
+            if (hash === "7165f219510a574e64a5c06e3fc677e5801e424ae30805cf3a08698554b9dadf") {
+                const raw = await crypto.subtle.deriveBits({name:"PBKDF2", hash:"SHA-256", iterations:250000,
+                    salt:Uint8Array.from("b3ca2d8c7ecd91122b6a0f17ee912cef".match(/../g), x => parseInt(x,16))}, key, 256);
+                if (attempt !== generation || !menu.open) return;
+                sleighKey = btoa(String.fromCharCode(...new Uint8Array(raw)));
+                showView("founder");
+            }
             else {
                 byId("code-status").textContent = "Incorrect passcode.";
                 byId("code").select();

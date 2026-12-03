@@ -33,7 +33,14 @@ vec3 sceneryColour(vec3 base, vec3 p) {
     glAPI.shaderSource = function(shader, source) {
         if (scene.contains(this.canvas) && source.includes("dot(vs_TEXCOORD1.xyz, _WorldSpaceLightPos0.xyz)")
             && source.includes("texture(_MainTex, vs_TEXCOORD0.xy)") && source.includes("SV_Target0.w = 1.0;")) {
-            source = source.replace("void main()", material + "\nvoid main()")
+            source = source.replace("u_xlat16_1.xyz = texture(_MainTex, vs_TEXCOORD0.xy).xyz;", `
+                u_xlat16_1.xyz = texture(_MainTex, vs_TEXCOORD0.xy).xyz;
+                // Northstar mesh faces carry their enamel and metal indices in UV.x.
+                if (vs_TEXCOORD0.x >= 8.0 && vs_TEXCOORD0.x < 13.0) {
+                    float band = floor(vs_TEXCOORD0.x) - 8.0;
+                    u_xlat16_1.xyz = band < 1.0 ? vec3(.045,.10,.19) : band < 2.0 ? vec3(.035,.40,.43)
+                        : band < 3.0 ? vec3(1.,.68,.24) : band < 4.0 ? vec3(.08,.78,.79) : vec3(1.,.92,.63);
+                }`).replace("void main()", material + "\nvoid main()")
                 .replace("SV_Target0.w = 1.0;", "if (sledTheme.x > 0.5) SV_Target0.rgb = sceneryColour(SV_Target0.rgb, vs_TEXCOORD2);\n    SV_Target0.w = 1.0;");
         }
         return shaderSource.call(this, shader, source);

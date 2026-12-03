@@ -10,7 +10,7 @@
     <meta name="description" content="Snow Rider 3D, Snow Rider 3D Mathnook, Snow Rider 3D Unblocked">
     <meta property="og:image" content="snow-rider-3d.png" />
     <script src="TemplateData/UnityProgress.js"></script>
-    <link rel="stylesheet" href="mod-menu.css?v=recovery-1">
+    <link rel="stylesheet" href="mod-menu.css?v=northstar-1">
 </head>
 
 <body style="overflow:hidden; margin:0; padding:0;">
@@ -59,16 +59,20 @@
         </label>
         <footer><output id="saves">Loading game…</output><kbd>R</kbd></footer>
         </section>
+        <button id="founder-sleigh" hidden>Equip Northstar · restarts game</button>
+        <output id="sleigh-status" aria-live="polite"></output>
         <button id="pause-session" hidden>Pause this game</button>
         <button id="change-role" hidden>Choose another panel</button>
     </dialog>
     <dialog id="paused"><h2>Game paused</h2><button id="resume-session">Resume game</button></dialog>
-    <script src="mod-menu.js?v=recovery-1"></script>
-    <script src="scenery.js"></script>
+    <script src="mod-menu.js?v=northstar-1"></script>
+    <script src="scenery.js?v=northstar-1"></script>
     <script src="Build/UnityLoader.js"></script>
-    <script src="mod-engine.js?v=recovery-1"></script>
+    <script src="mod-engine.js?v=northstar-1"></script>
     <script>
-        var gameInstance = UnityLoader.instantiate("gameContainer", "Build/SnowRider3D-gd-1.json", { onProgress: UnityProgress, Module: { onRuntimeInitialized: function () { UnityProgress(gameInstance, "complete") } } });
+        var gameInstance;
+        function startRide() { gameInstance = UnityLoader.instantiate("gameContainer", "Build/SnowRider3D-gd-1.json", { onProgress: UnityProgress, Module: { onRuntimeInitialized: function () { UnityProgress(gameInstance, "complete") } } }); }
+        startSnowRider(startRide);
     </script>
 </body>
 
